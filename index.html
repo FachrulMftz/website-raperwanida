@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RA Perwanida 01 Salatiga</title>
+  <meta name="description" content="Website resmi RA Perwanida 01 Salatiga: berita, galeri, guru, prestasi, dan informasi sekolah.">
+  <meta name="theme-color" content="#0b6b3a">
+  <link rel="icon" type="image/svg+xml" href="assets/img/logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="beranda">
+  <a class="skip" href="#utama">Lewati ke konten</a>
+  <div id="site-header"></div>
+
+  <main id="utama">
+    <section class="hero">
+      <div class="container">
+        <div>
+          <h1 id="hero-judul">RA Perwanida 01 Salatiga</h1>
+          <p id="hero-deskripsi">Raudhatul Athfal di Grogol, Sidomukti, di bawah Yayasan Pendidikan Islam Al-Qayyuum. Anak belajar mengenal huruf, angka, dan akhlak lewat kegiatan sehari-hari.</p>
+          <div class="aksi">
+            <a class="btn btn-kuning" href="profil.html">Profil sekolah</a>
+            <a class="btn btn-garis" href="kontak.html">Hubungi kami</a>
+          </div>
+        </div>
+        <div class="lembar">
+          <h2>Data sekolah</h2>
+          <ul class="fakta">
+            <li><span>Nama</span><b data-sekolah="nama"></b></li>
+            <li><span>NPSN</span><b data-sekolah="npsn"></b></li>
+            <li><span>Jenjang</span><b data-sekolah="jenjang"></b></li>
+            <li><span>Akreditasi</span><b data-sekolah="akreditasi"></b></li>
+            <li><span>Tenaga pendidik</span><b id="stat-guru">-</b></li>
+            <li><span>Alamat</span><b data-sekolah="alamat"></b></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="blok" data-menu="berita">
+      <div class="container">
+        <div class="judul-bagian"><h2>Berita sekolah</h2></div>
+        <div class="grid" id="berita-terbaru"><p class="kosong">Memuat...</p></div>
+        <p style="margin-top:26px"><a class="btn btn-hijau" href="berita.html">Semua berita</a></p>
+      </div>
+    </section>
+
+    <section class="blok latar">
+      <div class="container dua">
+        <div data-menu="prestasi">
+          <div class="judul-bagian"><h2>Prestasi</h2></div>
+          <div class="daftar" id="prestasi-list"><p class="kosong">Memuat...</p></div>
+        </div>
+        <div data-menu="agenda">
+          <div class="judul-bagian"><h2>Agenda kegiatan</h2></div>
+          <div class="daftar" id="agenda-list"><p class="kosong">Memuat...</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="blok" data-menu="galeri">
+      <div class="container">
+        <div class="judul-bagian"><h2>Galeri kegiatan</h2></div>
+        <div class="grid grid-3" id="galeri-list"><p class="kosong">Memuat...</p></div>
+        <p style="margin-top:26px"><a class="btn btn-hijau" href="galeri.html">Lihat semua galeri</a></p>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

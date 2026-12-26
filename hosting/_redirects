@@ -1,0 +1,3 @@
+# Untuk Cloudflare Pages (format sama dengan Netlify).
+/index.php   /            301
+/profil.php  /profil.html 301

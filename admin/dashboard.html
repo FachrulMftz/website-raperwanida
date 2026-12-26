@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Panel Admin Sekolah</title>
+<style>
+body{font:15px system-ui,sans-serif;margin:0;background:#f4f7f4;color:#1c2b22}
+header{background:#0b5d35;color:#fff;border-bottom:4px solid #c9a227;padding:12px 20px;display:flex;justify-content:space-between;align-items:center}
+nav{padding:10px 17px}nav a{display:inline-block;margin:3px;padding:7px 12px;border-radius:6px;background:#fff;color:#0b5d35;cursor:pointer}nav a.on{background:#0b5d35;color:#fff}
+main{padding:0 20px 40px;max-width:900px}input,textarea{display:block;width:100%;box-sizing:border-box;padding:8px;margin:4px 0 12px;border:1px solid #bbc;border-radius:6px;font:inherit}
+input[type=checkbox]{width:auto}button{background:#0b5d35;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;margin:2px}.del{background:#a33}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;border-bottom:1px solid #dde;text-align:left}img{max-height:60px;display:block}
+body.login{background:#fff;color:#333}body.login header,body.login nav{display:none}
+body.login main{max-width:none;min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;padding:24px}
+.login form{margin:auto;width:100%;max-width:420px;box-sizing:border-box;padding:36px 48px 40px;background:#fbfbfb;border-radius:10px;box-shadow:0 4px 24px rgba(0,0,0,.14);text-align:center}
+.login form img{width:170px;max-width:100%;max-height:none;margin:0 auto 24px}
+.login h2{display:inline-block;margin:0;font-size:24px;font-weight:400;letter-spacing:4px;padding:0 2px 4px;background:linear-gradient(90deg,#a5f67c,#2cbd6e) bottom/100% 3px no-repeat}
+.login label{display:block;text-align:left;margin-top:24px;font-size:17px}
+.login input{border:0;border-radius:0;outline:0;margin:0;padding:8px 2px;background:linear-gradient(90deg,#2cbd6e,#a5f67c) bottom/100% 1px no-repeat}
+.login input:focus{background-size:100% 3px}
+.login button{display:block;margin:36px auto 0;width:170px;padding:14px;border-radius:30px;font:600 17px system-ui,sans-serif;letter-spacing:2px;background:linear-gradient(90deg,#2cbd6e,#a5f67c);box-shadow:0 2px 10px rgba(44,189,110,.5);text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.login button:focus-visible{outline:3px solid #0b5d35;outline-offset:3px}
+.login .err{color:#a33;margin:14px 0 0}.login footer{font-size:14px;font-weight:300;text-align:center;padding-top:24px}
+@media(max-width:420px){.login form{padding:28px 24px}}
+</style>
+<header><b>Sistem Informasi Sekolah</b><button id="out" hidden>Keluar</button></header>
+<nav></nav>
+<main></main>
+<script src="../js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const $ = s => document.querySelector(s), main = $('main'), nav = $('nav');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const src = v => esc(/^https?:/.test(v) ? v : '../' + v);
+const sb = window.DB && supabase.createClient(DB.url, DB.key);
+const M = {
+  berita: ['Artikel/Berita', 'judul slug tanggal:date kategori ringkasan:area gambar:image isi:area'],
+  galeri: ['Galeri', 'judul gambar:image'],
+  guru: ['Guru & Staf', 'nama jabatan foto:image'],
+  prestasi: ['Prestasi', 'judul tahun tingkat keterangan:area'],
+  agenda: ['Agenda', 'judul tanggal:date keterangan:area'],
+  halaman: ['Halaman Menu', 'judul slug menu:bool isi:area'],
+  siswa: ['Data Siswa', 'nis nama kelas jenis_kelamin wali telepon'],
+  kelas: ['Data Kelas', 'nama wali_kelas tahun_ajaran'],
+  profil: ['Profil Sekolah', 'tentang:area visi:area misi:lines', 1],
+  pesan: ['Pesan Masuk', ''],
+  pengaturan: ['Pengaturan', 'runningText hero.judul hero.deskripsi:area sekolah.nama sekolah.yayasan sekolah.npsn sekolah.jenjang sekolah.akreditasi sekolah.alamat:area sekolah.email sekolah.telepon sekolah.whatsapp sosmed.facebook sosmed.instagram sosmed.youtube peta.embedUrl peta.lat:num peta.lng:num sembunyi:lines', 1]
+};
+const fields = m => M[m][1].split(' ').map(s => s.split(':'));
+const get = (o, k) => k.split('.').reduce((a, p) => a?.[p], o);
+const set = (o, k, v) => { const p = k.split('.'), last = p.pop(); p.reduce((a, x) => a[x] ??= {}, o)[last] = v; };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+async function load(m) {
+  const { data, error } = await sb.from('konten').select('isi').eq('nama', m).maybeSingle();
+  if (error) throw error;
+  return data ? data.isi : M[m][2] ? {} : { items: [] };
+}
+async function change(m, old, row) {
+  let doc = row;
+  if (!M[m][2]) {
+    doc = await load(m);
+    const i = old ? doc.items.findIndex(x => same(x, old)) : -1;
+    if (old && i < 0) return list(m, 'Data sudah berubah, silakan ulangi.');
+    if (!row) doc.items.splice(i, 1); else if (i < 0) doc.items[m === 'prestasi' || m === 'galeri' ? 'unshift' : 'push'](row); else doc.items[i] = row;
+  }
+  const { error } = await sb.from('konten').upsert({ nama: m, isi: doc });
+  if (error) throw error;
+  list(m, 'Tersimpan.');
+}
+async function upload(file) {
+  const img = await createImageBitmap(file), s = Math.min(1, 1280 / img.width), c = document.createElement('canvas');
+  c.width = img.width * s; c.height = img.height * s;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.8));
+  const name = crypto.randomUUID() + '.webp';
+  const { error } = await sb.storage.from('foto').upload(name, blob, { contentType: blob.type });
+  if (error) throw error;
+  return sb.storage.from('foto').getPublicUrl(name).data.publicUrl;
+}
+async function list(m, msg = '') {
+  nav.innerHTML = Object.keys(M).map(k => `<a class="${k === m ? 'on' : ''}" data-m="${k}">${M[k][0]}</a>`).join('');
+  nav.querySelectorAll('a').forEach(a => a.onclick = () => list(a.dataset.m));
+  main.textContent = 'Memuat…';
+  try {
+    if (m === 'pesan') return await inbox(msg);
+    const doc = await load(m);
+    if (M[m][2]) return form(m, doc, null, msg);
+    const cols = fields(m).filter(f => f[1] !== 'area').slice(0, 4);
+    main.innerHTML = `<h2>${M[m][0]} (${doc.items.length})</h2><p>${esc(msg)}</p><button id="add">+ Tambah</button><input id="cari" placeholder="Cari…"><div class="scroll"><table>` +
+      doc.items.map((x, i) => '<tr>' + cols.map(([k, t]) => `<td>${t === 'image' && x[k] ? `<img src="${src(x[k])}" alt="">` : esc(x[k])}`).join('') +
+        `<td><button data-e="${i}">Edit</button><button class="del" data-d="${i}">Hapus</button>`).join('') + '</table></div>';
+    $('#add').onclick = () => form(m, doc, null);
+    $('#cari').oninput = e => main.querySelectorAll('tr').forEach(r => r.hidden = !r.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+    main.querySelectorAll('[data-e]').forEach(b => b.onclick = () => form(m, doc, doc.items[b.dataset.e]));
+    main.querySelectorAll('[data-d]').forEach(b => b.onclick = () => confirm('Hapus data ini?') && change(m, doc.items[b.dataset.d], null).catch(e => alert('Gagal: ' + e.message)));
+  } catch (e) { main.textContent = 'Gagal: ' + e.message; }
+}
+async function inbox(msg) {
+  const { data, error } = await sb.from('pesan').select('*').order('dibuat', { ascending: false });
+  if (error) throw error;
+  main.innerHTML = `<h2>Pesan Masuk (${data.length})</h2><p>${esc(msg)}</p><div class="scroll"><table>` + data.map(x =>
+    `<tr><td>${esc(new Date(x.dibuat).toLocaleString('id-ID'))}<td>${esc(x.nama)}<br>${esc(x.email)}<td style="white-space:pre-wrap">${esc(x.pesan)}<td><button class="del" data-id="${x.id}">Hapus</button>`).join('') + '</table></div>';
+  main.querySelectorAll('[data-id]').forEach(b => b.onclick = async () => {
+    if (!confirm('Hapus pesan ini?')) return;
+    const { error } = await sb.from('pesan').delete().eq('id', b.dataset.id);
+    error ? alert('Gagal: ' + error.message) : list('pesan', 'Terhapus.');
+  });
+}
+function form(m, doc, old, msg = '') {
+  const single = M[m][2], row = structuredClone((single ? doc : old) || {});
+  main.innerHTML = `<h2>${M[m][0]}</h2><p>${esc(msg)}</p><form>` + fields(m).map(([k, t]) => {
+    const v = get(row, k);
+    const input = t === 'area' || t === 'lines' ? `<textarea name="${k}" rows="6">${esc(t === 'lines' ? (v || []).join('\n') : v)}</textarea>`
+      : t === 'bool' ? `<input type="checkbox" name="${k}" ${(v ?? true) ? 'checked' : ''}>`
+      : t === 'image' ? (v ? `<img src="${src(v)}" alt="">` : '') + `<input type="file" name="${k}" accept="image/*">`
+      : `<input name="${k}" type="${t === 'date' ? 'date' : t === 'num' ? 'number' : 'text'}" step="any" value="${esc(v)}" ${k === 'judul' || k === 'nama' ? 'required' : ''}>`;
+    return `<label>${k.replace(/[._]/g, ' ')}${t === 'lines' ? ' (satu per baris)' : ''}${input}</label>`;
+  }).join('') + `<button>Simpan</button>${single ? '' : '<button type="button" id="batal">Batal</button>'}</form>`;
+  if (!single) $('#batal').onclick = () => list(m);
+  const f = main.querySelector('form');
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const btn = f.querySelector('button'); btn.disabled = true;
+    try {
+      for (const [k, t] of fields(m)) {
+        const el = f.elements[k]; let v = el.value.trim();
+        if (t === 'bool') v = el.checked;
+        else if (t === 'lines') v = v.split('\n').map(s => s.trim()).filter(Boolean);
+        else if (t === 'num') { if (v === '') continue; v = Number(v); }
+        else if (t === 'image') { if (!el.files[0]) continue; v = await upload(el.files[0]); }
+        set(row, k, v);
+      }
+      if (fields(m).some(x => x[0] === 'slug')) {
+        row.slug = (row.slug || row.judul).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'isi-' + Date.now();
+        if (doc.items.some(x => x.slug === row.slug && !same(x, old))) row.slug += '-' + Date.now();
+      }
+      await change(m, old, row);
+    } catch (err) { alert('Gagal: ' + err.message); btn.disabled = false; }
+  };
+}
+function login(msg = '') {
+  nav.innerHTML = ''; $('#out').hidden = true;
+  document.body.classList.add('login');
+  main.innerHTML = `<form><img src="logo-login.png" alt="Logo Yayasan Pendidikan Islam Al Qayyuum"><h2>LOGIN</h2>
+    <label>Username<input name="u" autocomplete="username" required></label>
+    <label>Password<input name="p" type="password" autocomplete="current-password" required></label>
+    <button>LOGIN</button><p class="err" role="alert">${esc(msg)}</p></form>
+    <footer>&copy; 2026 Yayasan Pendidikan Islam Al Qayyuum</footer>`;
+  main.firstChild.onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target.elements;
+    const { error } = await sb.auth.signInWithPassword({ email: f.u.value.trim().toLowerCase() + '@raperonegrogolsalatiga.sch.id', password: f.p.value });
+    error ? login(error.message === 'Invalid login credentials' ? 'Username atau kata sandi salah.' : error.message) : start();
+  };
+}
+async function start() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return login();
+  const { data } = await sb.from('admin').select('username').maybeSingle();
+  if (!data) { await sb.auth.signOut(); return login('Akun ini bukan admin.'); }
+  document.body.classList.remove('login'); $('#out').hidden = false; list('berita');
+}
+$('#out').onclick = async () => { await sb.auth.signOut(); login(); };
+if (!sb || DB.url.includes('XXXX')) main.textContent = 'Isi URL dan key Supabase di js/config.js terlebih dahulu.';
+else start();
+</script>
+</html>
