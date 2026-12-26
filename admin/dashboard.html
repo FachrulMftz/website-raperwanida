@@ -40,13 +40,14 @@ const M = {
   guru: ['Guru & Staf', 'nama jabatan foto:image'],
   prestasi: ['Prestasi', 'judul tahun tingkat keterangan:area'],
   agenda: ['Agenda', 'judul tanggal:date keterangan:area'],
-  halaman: ['Halaman Menu', 'judul slug menu:bool isi:area'],
+  halaman: ['Halaman Menu', 'judul slug menu:bool urutan:num deskripsi:area gambar:image isi:area foto:images tombol_teks tombol_link'],
   siswa: ['Data Siswa', 'nis nama kelas jenis_kelamin wali telepon'],
   kelas: ['Data Kelas', 'nama wali_kelas tahun_ajaran'],
   profil: ['Profil Sekolah', 'tentang:area visi:area misi:lines', 1],
   pesan: ['Pesan Masuk', ''],
   pengaturan: ['Pengaturan', 'runningText hero.judul hero.deskripsi:area sekolah.nama sekolah.yayasan sekolah.npsn sekolah.jenjang sekolah.akreditasi sekolah.alamat:area sekolah.email sekolah.telepon sekolah.whatsapp sosmed.facebook sosmed.instagram sosmed.youtube peta.embedUrl peta.lat:num peta.lng:num sembunyi:lines', 1]
 };
+const LABEL = { slug: 'Alamat halaman (boleh dikosongkan)', menu: 'Tampilkan di menu', urutan: 'Urutan menu (1 = paling depan)', deskripsi: 'Deskripsi singkat', gambar: 'Gambar utama', isi: 'Isi halaman', foto: 'Galeri foto (bisa pilih banyak)', tombol_teks: 'Teks tombol', tombol_link: 'Link tombol (https://… atau kontak.html)' };
 const fields = m => M[m][1].split(' ').map(s => s.split(':'));
 const get = (o, k) => k.split('.').reduce((a, p) => a?.[p], o);
 const set = (o, k, v) => { const p = k.split('.'), last = p.pop(); p.reduce((a, x) => a[x] ??= {}, o)[last] = v; };
@@ -116,7 +117,9 @@ function form(m, doc, old, msg = '') {
       : t === 'bool' ? `<input type="checkbox" name="${k}" ${(v ?? true) ? 'checked' : ''}>`
       : t === 'image' ? (v ? `<img src="${src(v)}" alt="">` : '') + `<input type="file" name="${k}" accept="image/*">`
       : `<input name="${k}" type="${t === 'date' ? 'date' : t === 'num' ? 'number' : 'text'}" step="any" value="${esc(v)}" ${k === 'judul' || k === 'nama' ? 'required' : ''}>`;
-    return `<label>${k.replace(/[._]/g, ' ')}${t === 'lines' ? ' (satu per baris)' : ''}${input}</label>`;
+    if (t === 'images') return `<div>${LABEL[k]}` + (v || []).map((u, i) => `<img src="${src(u)}" alt=""><label><input type="checkbox" data-buang="${i}"> Hapus foto ini</label>`).join('') + `<input type="file" name="${k}" accept="image/*" multiple></div>`;
+    const hapus = t === 'image' && v ? `<label><input type="checkbox" name="${k}_hapus"> Hapus gambar</label>` : '';
+    return hapus + `<label>${LABEL[k] || k.replace(/[._]/g, ' ')}${t === 'lines' ? ' (satu per baris)' : ''}${input}</label>`;
   }).join('') + `<button>Simpan</button>${single ? '' : '<button type="button" id="batal">Batal</button>'}</form>`;
   if (!single) $('#batal').onclick = () => list(m);
   const f = main.querySelector('form');
@@ -128,8 +131,12 @@ function form(m, doc, old, msg = '') {
         const el = f.elements[k]; let v = el.value.trim();
         if (t === 'bool') v = el.checked;
         else if (t === 'lines') v = v.split('\n').map(s => s.trim()).filter(Boolean);
-        else if (t === 'num') { if (v === '') continue; v = Number(v); }
-        else if (t === 'image') { if (!el.files[0]) continue; v = await upload(el.files[0]); }
+        else if (t === 'num') { v = v === '' ? null : Number(v); }
+        else if (t === 'image') { if (el.files[0]) v = await upload(el.files[0]); else if (f.elements[k + '_hapus']?.checked) v = ''; else continue; }
+        else if (t === 'images') {
+          v = (get(row, k) || []).filter((u, i) => !f.querySelector(`[data-buang="${i}"]`)?.checked);
+          for (const file of el.files) v.push(await upload(file));
+        }
         set(row, k, v);
       }
       if (fields(m).some(x => x[0] === 'slug')) {

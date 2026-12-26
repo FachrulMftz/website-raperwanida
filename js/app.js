@@ -79,7 +79,8 @@
   function menuAktif() {
     var sb = C.sembunyi || [];
     var tetap = MENU.filter(function (m) { return sb.indexOf(m[2]) < 0; });
-    var tambah = (C.halaman || []).filter(function (h) { return h.menu !== false && h.slug; }).map(function (h) {
+    var tambah = (C.halaman || []).filter(function (h) { return h.menu !== false && h.slug; })
+      .sort(function (a, b) { return (a.urutan == null ? 999 : a.urutan) - (b.urutan == null ? 999 : b.urutan); }).map(function (h) {
       return ["halaman.html?h=" + encodeURIComponent(h.slug), h.judul, "halaman:" + h.slug];
     });
     return tetap.filter(function (m) { return m[2] !== "kontak"; }).concat(tambah, tetap.filter(function (m) { return m[2] === "kontak"; }));
@@ -276,7 +277,14 @@
         if (!h) { isi("halaman-isi", '<p class="kosong">Halaman tidak ditemukan.</p>'); return; }
         document.title = h.judul + " – " + S.nama;
         $("#halaman-judul").textContent = h.judul;
-        isi("halaman-isi", md(h.isi));
+        $("#halaman-deskripsi").textContent = h.deskripsi || "";
+        var html = h.gambar ? '<img class="foto-utama" src="' + esc(aman(h.gambar)) + '" alt="">' : "";
+        html += md(h.isi);
+        if (h.foto && h.foto.length) html += '<div class="grid grid-3">' + h.foto.map(function (u) { return itemGaleri({ gambar: u, judul: h.judul }); }).join("") + "</div>";
+        var link = String(h.tombol_link || "").trim();
+        if (/^[\w-]+\.html/.test(link)) link = "./" + link;
+        if (h.tombol_teks && aman(link)) html += '<p><a class="btn btn-hijau" href="' + esc(aman(link)) + '">' + esc(h.tombol_teks) + "</a></p>";
+        isi("halaman-isi", html);
       }).catch(function () { galat("halaman-isi"); });
     },
     kontak: function () {
