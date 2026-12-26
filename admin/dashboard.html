@@ -11,6 +11,7 @@ nav{padding:10px 17px}nav a{display:inline-block;margin:3px;padding:7px 12px;bor
 main{padding:0 20px 40px;max-width:900px}input,textarea{display:block;width:100%;box-sizing:border-box;padding:8px;margin:4px 0 12px;border:1px solid #bbc;border-radius:6px;font:inherit}
 input[type=checkbox]{width:auto}button{background:#0b5d35;color:#fff;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;margin:2px}.del{background:#a33}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;background:#fff}td,th{padding:8px;border-bottom:1px solid #dde;text-align:left}img{max-height:60px;display:block}
+label{display:block}input[type=checkbox]{display:inline;margin:0 6px 10px 0}
 body.login{background:#fff;color:#333}body.login header,body.login nav{display:none}
 body.login main{max-width:none;min-height:100vh;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;padding:24px}
 .login form{margin:auto;width:100%;max-width:420px;box-sizing:border-box;padding:36px 48px 40px;background:#fbfbfb;border-radius:10px;box-shadow:0 4px 24px rgba(0,0,0,.14);text-align:center}
@@ -40,7 +41,7 @@ const M = {
   guru: ['Guru & Staf', 'nama jabatan foto:image'],
   prestasi: ['Prestasi', 'judul tahun tingkat keterangan:area'],
   agenda: ['Agenda', 'judul tanggal:date keterangan:area'],
-  halaman: ['Halaman Menu', 'judul slug menu:bool urutan:num deskripsi:area gambar:image isi:area foto:images tombol_teks tombol_link'],
+  halaman: ['Kelola Menu', 'judul menu:bool urutan:num kolom:checks slug deskripsi:area gambar:image isi:area foto:images tombol_teks tombol_link'],
   siswa: ['Data Siswa', 'nis nama kelas jenis_kelamin wali telepon'],
   kelas: ['Data Kelas', 'nama wali_kelas tahun_ajaran'],
   profil: ['Profil Sekolah', 'tentang:area visi:area misi:lines', 1],
@@ -48,6 +49,13 @@ const M = {
   pengaturan: ['Pengaturan', 'runningText hero.judul hero.deskripsi:area sekolah.nama sekolah.yayasan sekolah.npsn sekolah.jenjang sekolah.akreditasi sekolah.alamat:area sekolah.email sekolah.telepon sekolah.whatsapp sosmed.facebook sosmed.instagram sosmed.youtube peta.embedUrl peta.lat:num peta.lng:num sembunyi:lines', 1]
 };
 const LABEL = { slug: 'Alamat halaman (boleh dikosongkan)', menu: 'Tampilkan di menu', urutan: 'Urutan menu (1 = paling depan)', deskripsi: 'Deskripsi singkat', gambar: 'Gambar utama', isi: 'Isi halaman', foto: 'Galeri foto (bisa pilih banyak)', tombol_teks: 'Teks tombol', tombol_link: 'Link tombol (https://… atau kontak.html)' };
+const PILIHAN = { deskripsi: ['Deskripsi', 'deskripsi:area'], gambar: ['Gambar', 'gambar:image'], tanggal: ['Tanggal', 'tanggal:date'], kategori: ['Kategori', 'kategori'], isi: ['Isi lengkap', 'isi:area'], foto: ['Galeri foto', 'foto:images'], tombol: ['Tombol link', 'tombol_teks tombol_link'] };
+const idMenu = x => 'menu_' + (x.id || x.slug);
+async function menuBaru() {   // menu buatan sendiri muncul sebagai tab admin
+  const doc = await load('halaman');
+  Object.keys(M).filter(k => k.startsWith('menu_')).forEach(k => delete M[k]);
+  doc.items.filter(x => x.kolom?.length).forEach(x => M[idMenu(x)] = [x.judul, ['judul', ...x.kolom.map(k => PILIHAN[k][1])].join(' ')]);
+}
 const fields = m => M[m][1].split(' ').map(s => s.split(':'));
 const get = (o, k) => k.split('.').reduce((a, p) => a?.[p], o);
 const set = (o, k, v) => { const p = k.split('.'), last = p.pop(); p.reduce((a, x) => a[x] ??= {}, o)[last] = v; };
@@ -81,7 +89,9 @@ async function upload(file) {
   return sb.storage.from('foto').getPublicUrl(name).data.publicUrl;
 }
 async function list(m, msg = '') {
-  nav.innerHTML = Object.keys(M).map(k => `<a class="${k === m ? 'on' : ''}" data-m="${k}">${M[k][0]}</a>`).join('');
+  try { await menuBaru(); } catch (e) { msg = 'Gagal memuat menu: ' + e.message; }
+  if (!M[m]) m = 'halaman';
+  nav.innerHTML = Object.keys(M).map(k => `<a class="${k === m ? 'on' : ''}" data-m="${k}">${esc(M[k][0])}</a>`).join('');
   nav.querySelectorAll('a').forEach(a => a.onclick = () => list(a.dataset.m));
   main.textContent = 'Memuat…';
   try {
@@ -117,9 +127,11 @@ function form(m, doc, old, msg = '') {
       : t === 'bool' ? `<input type="checkbox" name="${k}" ${(v ?? true) ? 'checked' : ''}>`
       : t === 'image' ? (v ? `<img src="${src(v)}" alt="">` : '') + `<input type="file" name="${k}" accept="image/*">`
       : `<input name="${k}" type="${t === 'date' ? 'date' : t === 'num' ? 'number' : 'text'}" step="any" value="${esc(v)}" ${k === 'judul' || k === 'nama' ? 'required' : ''}>`;
-    if (t === 'images') return `<div>${LABEL[k]}` + (v || []).map((u, i) => `<img src="${src(u)}" alt=""><label><input type="checkbox" data-buang="${i}"> Hapus foto ini</label>`).join('') + `<input type="file" name="${k}" accept="image/*" multiple></div>`;
+    const nama = (m === 'halaman' && LABEL[k]) || k.replace(/[._]/g, ' ');
+    if (t === 'checks') return `<fieldset><legend>Isian tiap data di menu ini (kosongkan semua jika hanya halaman biasa)</legend>` + Object.entries(PILIHAN).map(([p, [teks]]) => `<label><input type="checkbox" name="${k}" value="${p}" ${(v || (old ? [] : ['deskripsi', 'gambar'])).includes(p) ? 'checked' : ''}>${teks}</label>`).join('') + '</fieldset>';
+    if (t === 'images') return `<div>${nama}` + (v || []).map((u, i) => `<img src="${src(u)}" alt=""><label><input type="checkbox" data-buang="${i}"> Hapus foto ini</label>`).join('') + `<input type="file" name="${k}" accept="image/*" multiple></div>`;
     const hapus = t === 'image' && v ? `<label><input type="checkbox" name="${k}_hapus"> Hapus gambar</label>` : '';
-    return hapus + `<label>${LABEL[k] || k.replace(/[._]/g, ' ')}${t === 'lines' ? ' (satu per baris)' : ''}${input}</label>`;
+    return hapus + `<label>${nama}${t === 'lines' ? ' (satu per baris)' : ''}${input}</label>`;
   }).join('') + `<button>Simpan</button>${single ? '' : '<button type="button" id="batal">Batal</button>'}</form>`;
   if (!single) $('#batal').onclick = () => list(m);
   const f = main.querySelector('form');
@@ -130,6 +142,7 @@ function form(m, doc, old, msg = '') {
       for (const [k, t] of fields(m)) {
         const el = f.elements[k]; let v = el.value.trim();
         if (t === 'bool') v = el.checked;
+        else if (t === 'checks') v = [...f.querySelectorAll(`[name="${k}"]:checked`)].map(c => c.value);
         else if (t === 'lines') v = v.split('\n').map(s => s.trim()).filter(Boolean);
         else if (t === 'num') { v = v === '' ? null : Number(v); }
         else if (t === 'image') { if (el.files[0]) v = await upload(el.files[0]); else if (f.elements[k + '_hapus']?.checked) v = ''; else continue; }
@@ -143,6 +156,7 @@ function form(m, doc, old, msg = '') {
         row.slug = (row.slug || row.judul).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'isi-' + Date.now();
         if (doc.items.some(x => x.slug === row.slug && !same(x, old))) row.slug += '-' + Date.now();
       }
+      if (m === 'halaman') row.id ||= row.slug;
       await change(m, old, row);
     } catch (err) { alert('Gagal: ' + err.message); btn.disabled = false; }
   };

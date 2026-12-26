@@ -165,6 +165,19 @@
     return '<div class="baris"><div class="tgl"><b>' + hari + "</b>" + bln + "</div>" +
       "<div><h3>" + esc(a.judul) + "</h3><p>" + esc(a.keterangan) + "</p></div></div>";
   }
+  function tombol(teks, url) {
+    var link = String(url || "").trim();
+    if (/^[\w-]+\.html/.test(link)) link = "./" + link;
+    return teks && aman(link) ? '<p><a class="btn btn-hijau" href="' + esc(aman(link)) + '">' + esc(teks) + "</a></p>" : "";
+  }
+  function kartuMenu(x) {
+    return '<article class="kartu">' + (x.gambar ? '<img loading="lazy" src="' + esc(aman(x.gambar)) + '" alt="">' : "") +
+      '<div class="kartu-isi"><div class="meta">' + (x.kategori ? '<span class="tag">' + esc(x.kategori) + "</span>" : "") + (x.tanggal ? tanggal(x.tanggal) : "") + "</div>" +
+      "<h3>" + esc(x.judul) + "</h3>" + (x.deskripsi ? "<p>" + esc(x.deskripsi) + "</p>" : "") +
+      (x.isi ? '<details class="isi-md"><summary>Baca selengkapnya</summary>' + md(x.isi) + "</details>" : "") +
+      (x.foto || []).map(function (u) { return itemGaleri({ gambar: u, judul: x.judul }); }).join("") +
+      tombol(x.tombol_teks, x.tombol_link) + "</div></article>";
+  }
   function isi(id, html) { var el = document.getElementById(id); if (el) el.innerHTML = html; }
   function galat(id) { isi(id, '<p class="kosong">Data belum bisa dimuat. Muat ulang halaman, atau buka lewat server (bukan file://).</p>'); }
 
@@ -281,10 +294,15 @@
         var html = h.gambar ? '<img class="foto-utama" src="' + esc(aman(h.gambar)) + '" alt="">' : "";
         html += md(h.isi);
         if (h.foto && h.foto.length) html += '<div class="grid grid-3">' + h.foto.map(function (u) { return itemGaleri({ gambar: u, judul: h.judul }); }).join("") + "</div>";
-        var link = String(h.tombol_link || "").trim();
-        if (/^[\w-]+\.html/.test(link)) link = "./" + link;
-        if (h.tombol_teks && aman(link)) html += '<p><a class="btn btn-hijau" href="' + esc(aman(link)) + '">' + esc(h.tombol_teks) + "</a></p>";
+        html += tombol(h.tombol_teks, h.tombol_link);
         isi("halaman-isi", html);
+        if (h.kolom && h.kolom.length) {
+          var wadah = $("#halaman-isi");
+          wadah.classList.remove("artikel");
+          getJSON("menu_" + (h.id || h.slug)).then(function (items) {
+            wadah.insertAdjacentHTML("beforeend", items.length ? '<div class="grid grid-3">' + items.map(kartuMenu).join("") + "</div>" : '<p class="kosong">Belum ada data.</p>');
+          }).catch(function () { wadah.insertAdjacentHTML("beforeend", '<p class="kosong">Data belum bisa dimuat.</p>'); });
+        }
       }).catch(function () { galat("halaman-isi"); });
     },
     kontak: function () {
