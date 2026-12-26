@@ -156,7 +156,9 @@
   }
   function barisPrestasi(p) {
     return '<div class="baris"><div class="tgl"><b>' + esc(p.tahun) + "</b>" + esc(p.tingkat) + "</div>" +
-      "<div><h3>" + esc(p.judul) + "</h3><p>" + esc(p.keterangan) + "</p></div></div>";
+      "<div><h3>" + esc(p.judul) + "</h3><p>" + esc(p.keterangan) + "</p>" +
+      (aman(p.gambar) ? '<img loading="lazy" decoding="async" src="' + esc(aman(p.gambar)) + '" alt="' + esc(p.judul) + '" style="display:block;width:100%;max-width:360px;height:auto;border-radius:8px;margin-top:8px">' : "") +
+      "</div></div>";
   }
   function barisAgenda(a) {
     var d = new Date(a.tanggal + "T00:00:00");
